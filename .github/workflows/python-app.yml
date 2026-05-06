@@ -1,0 +1,45 @@
+name: CI/CD - Tests & Docker Build
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+env:
+  IMAGE_NAME: fastapi-app
+  IMAGE_TAG: latest
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup Python
+        uses: actions/setup-python@v2
+        with:
+          python-version: '3.9'
+
+      - name: Install Poetry
+        run: pip install poetry
+
+      - name: Install dependencies
+        run: poetry install --no-root --no-interaction
+
+      - name: Run tests
+        run: poetry run pytest
+
+      - name: Build Docker image
+        run: docker build -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} .
+
+      - name: Verify Docker image runs
+        run: |
+          docker run --rm --name test-container \
+            -d -p 8000:8000 \
+            ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          sleep 5
+          curl --fail http://localhost:8000/health || curl --fail http://localhost:8000/
+          docker stop test-container
